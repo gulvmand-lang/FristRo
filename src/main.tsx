@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import ReactDOM from "react-dom/client";
-import { CalendarDays, CheckCircle2, FileText, LockKeyhole, LogOut, Plus, ShieldCheck, UploadCloud } from "lucide-react";
+import { CalendarDays, CheckCircle2, Download, FileText, LockKeyhole, LogOut, Plus, ShieldCheck, UploadCloud } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import "./style.css";
@@ -45,6 +45,7 @@ function App() {
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [deadlines, setDeadlines] = useState<DeadlineRow[]>([]);
   const [uploadBusy, setUploadBusy] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [deadlineTitle, setDeadlineTitle] = useState("");
   const [deadlineDate, setDeadlineDate] = useState("");
   const [deadlineType, setDeadlineType] = useState("Svarfrist");
@@ -133,6 +134,26 @@ function App() {
       setMessage("Dokumentet er gemt privat. Automatisk tekstgenkendelse er endnu ikke aktiveret.");
     }
     setUploadBusy(false);
+  }
+
+  async function downloadDocument(doc: DocumentRow) {
+    if (!supabase || !doc.source_file_path) return;
+    setDownloadingId(doc.id);
+    setMessage("");
+    const { data, error } = await supabase.storage.from("frist-ro-documents").download(doc.source_file_path);
+    setDownloadingId(null);
+    if (error || !data) {
+      setMessage("Dokumentet kunne ikke hentes: " + (error?.message ?? "Ukendt fejl"));
+      return;
+    }
+    const objectUrl = URL.createObjectURL(data);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = doc.title || "FristRo-dokument";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
   }
 
   async function addDeadline(event: React.FormEvent) {
@@ -233,7 +254,7 @@ function App() {
 
             <section className="panel">
               <span className="kicker">DIN DOKUMENTINDBAKKE</span><h2>Gemte dokumenter</h2>
-              {documents.length === 0 ? <div className="empty compact"><div className="empty-icon"><FileText size={23} /></div><h3>Ingen dokumenter endnu</h3><p>Dine private uploads vises her.</p></div> : <div className="document-list">{documents.map((doc) => <article className="document-row" key={doc.id}><span className="doc-icon"><FileText size={18} /></span><div><h3>{doc.title}</h3><p>{categories.find(([key]) => key === doc.category)?.[1] ?? "Dokument"} · {new Date(doc.created_at).toLocaleDateString("da-DK")}</p></div></article>)}</div>}
+              {documents.length === 0 ? <div className="empty compact"><div className="empty-icon"><FileText size={23} /></div><h3>Ingen dokumenter endnu</h3><p>Dine private uploads vises her.</p></div> : <div className="document-list">{documents.map((doc) => <article className="document-row" key={doc.id}><span className="doc-icon"><FileText size={18} /></span><div><h3>{doc.title}</h3><p>{categories.find(([key]) => key === doc.category)?.[1] ?? "Dokument"} · {new Date(doc.created_at).toLocaleDateString("da-DK")}</p></div><button className="complete-button" type="button" disabled={!doc.source_file_path || downloadingId === doc.id} onClick={() => void downloadDocument(doc)} aria-label={"Download " + doc.title}><Download size={16} /><span>{downloadingId === doc.id ? "Henter…" : "Hent"}</span></button></article>)}</div>}
             </section>
           </section>
         </>
