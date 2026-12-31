@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import ReactDOM from "react-dom/client";
 import { CalendarDays, CheckCircle2, FileText, LockKeyhole, LogOut, Plus, ShieldCheck, UploadCloud } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
@@ -82,7 +82,7 @@ function App() {
     else setDeadlines((due.data ?? []) as DeadlineRow[]);
   }
 
-  async function handleAuth(event: React.FormEvent) {
+  async function handleAuth(event: FormEvent) {
     event.preventDefault();
     if (!supabase) return;
     setAuthBusy(true);
